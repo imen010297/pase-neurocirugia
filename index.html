@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.32)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.33)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -247,6 +247,24 @@ const DX_SUB = {
 /* Diagnósticos específicos de un episodio (puede haber más de uno) */
 function dxEsp(ep){ const l = ep.dx_especificos?.length ? ep.dx_especificos : ep.dx_especifico ? [ep.dx_especifico] : []; return l.map(k => (DX_SUB[ep.grupo_patologia] || {})[k]).filter(Boolean); }
 function dxEspTexto(ep){ return dxEsp(ep).join(" + "); }
+/* Diagnóstico de anatomía patológica: el último informado (es el definitivo). "Astrocitoma difuso, OMS 2" */
+function apDiagnostico(ep){
+  const c = (ep.procedimientos || []).filter(p => p.proc_ap_dx).sort((a, b) => (a.proc_ap_fecha || a.proc_fecha) < (b.proc_ap_fecha || b.proc_fecha) ? 1 : -1)[0];
+  if (!c) return "";
+  const g = c.proc_ap_grado;
+  return c.proc_ap_dx + (g !== undefined && g !== null && g !== "" && +g !== 0 && !/oms|who|grado/i.test(c.proc_ap_dx) ? ", " + AP_GRADO[g] : "");
+}
+/* Cuando se carga (o cambia) la anatomía patológica, el diagnóstico del paciente pasa a ser ese.
+   El que estaba antes queda como presuntivo (ep.dx_presuntivo). Si después lo editás a mano, se respeta. */
+function aplicarDxAp(ep){
+  const ap = apDiagnostico(ep);
+  if (!ap || ep.dx_ap_aplicado === ap) return false;
+  if (ep.dx_presuntivo === undefined && ep.dx_texto !== ap) ep.dx_presuntivo = ep.dx_texto || "";
+  ep.dx_texto = ap; ep.dx_ap_aplicado = ap;
+  return true;
+}
+/* Para estadísticas: el específico elegido; si no hay, el de anatomía patológica */
+function dxEstad(ep){ const l = dxEsp(ep); if (l.length) return l; const ap = apDiagnostico(ep); return ap ? [ap] : []; }
 /* Grupos que piden GCS al ingreso */
 const GCS_INGRESO = [1, 3, 9, 10];
 /* Clasificación tomográfica de Marshall (Marshall et al., J Neurosurg 1991) */
@@ -628,6 +646,11 @@ function subirRemoto(){
     const { iv, ct } = await cifrar(key, new TextEncoder().encode(texto));
     const gen = await rGuardarTexto("datos", JSON.stringify({ iv:b64enc(iv), ct:b64enc(ct) }), { actualizado:t, dispositivo:dispositivo() }, genNube);
     if (!gen){ remotoPendiente = true; clearTimeout(remotoTimer); remotoTimer = setTimeout(subirRemoto, 300 + Math.random() * 700); return; }   /* otro guardó justo: se combina y se reintenta */
+    const ahora = await rGet("datos");
+    if (ahora?.gen !== gen){   /* otro dispositivo escribió en el mismo instante y quedó el suyo: se vuelve a combinar */
+      if (!(ahora?.hist || []).some(h => h.gen === gen)){ const partes = Math.max(1, Math.ceil(JSON.stringify({ iv:b64enc(iv), ct:b64enc(ct) }).length / TROZO)); for (let i = 0; i < partes; i++) await rDel(`datos-${gen}-${i}`); }
+      remotoPendiente = true; clearTimeout(remotoTimer); remotoTimer = setTimeout(subirRemoto, 300 + Math.random() * 700); return;
+    }
     baseNube = texto; genNube = t; guardarBase(key, texto, t);
     estadoNube = "ok"; horaNube = new Date();
   }).catch(() => { estadoNube = "error"; remotoPendiente = true; });
@@ -827,6 +850,7 @@ function prepararDatos(d){
 /* Completa campos nuevos en episodios guardados con una versión anterior de la app. */
 function normalizar(ep){
   ep.tratamientos ??= []; ep.preq_otros ??= [];
+  aplicarDxAp(ep);
   ep.prequirurgico ??= preqInicial(ep);
   ep.procedimientos ??= []; ep.complicaciones ??= []; ep.evoluciones ??= []; ep.pendientes ??= [];
   ep.imagenes ??= []; ep.gcs_ingreso ??= {}; ep.hsa ??= {}; ep.hic ??= {}; ep.acv ??= {};
@@ -1511,7 +1535,7 @@ function detalleGrupo(lista, gr){
       e => `${({1:"Leve", 2:"Moderado", 3:"Grave"})[tecGravedad(e)] || "GCS sin cargar"} · ${gcsTexto(e.gcs_ingreso) || ""} · ${e.dx_texto}`);
   }
   const o = {};
-  lista.forEach(e => { const d = gr == 99 ? [e.dx_texto || "Sin diagnóstico escrito"] : (dxEsp(e).length ? dxEsp(e) : ["Sin diagnóstico específico"]); d.forEach(x => o[x] = (o[x] || 0) + 1); });
+  lista.forEach(e => { const d = gr == 99 ? [e.dx_texto || "Sin diagnóstico escrito"] : (dxEstad(e).length ? dxEstad(e) : ["Sin diagnóstico específico"]); d.forEach(x => o[x] = (o[x] || 0) + 1); });
   return barras(Object.entries(o)) + (gr != 99 && Object.keys(o).length ? `<span class="hint">Un paciente con dos diagnósticos específicos suma en ambos.</span>` : "")
     + listaPac(lista.slice().sort((a, b) => a.fecha_ingreso < b.fecha_ingreso ? 1 : -1), e => [e.dx_texto, dxEspTexto(e), e.estado_episodio == 3 ? (e.alta.alta_estado_vital == 2 ? "óbito" : "alta") : "internado"].filter(Boolean).join(" · "));
 }
@@ -1563,7 +1587,7 @@ function subRes(l, gr){
   if (gr == 1){ grupos = [1, 2, 3].map(k => [TEC_GRAV[k], l.filter(e => tecGravedad(e) === k)]).concat([["GCS sin cargar", l.filter(e => tecGravedad(e) === null)]]); }
   else if (gr == 3){ grupos = [1, 2, 3, 4, 5].map(w => ["WFNS " + ROMANO[w], l.filter(e => wfns(e) === w)]).concat([["WFNS no calculable", l.filter(e => wfns(e) === null)]]);
     grupos = grupos.concat([1, 2, 3, 4, 5].map(h => ["Hunt-Hess " + HH[h][0], l.filter(e => e.hsa?.hunt_hess == h)])); }
-  else { const o = {}; l.forEach(e => (dxEsp(e).length ? dxEsp(e) : [gr == 99 ? e.dx_texto || "Sin diagnóstico" : "Sin diagnóstico específico"]).forEach(d => (o[d] ??= []).push(e))); grupos = Object.entries(o); }
+  else { const o = {}; l.forEach(e => (dxEstad(e).length ? dxEstad(e) : [gr == 99 ? e.dx_texto || "Sin diagnóstico" : "Sin diagnóstico específico"]).forEach(d => (o[d] ??= []).push(e))); grupos = Object.entries(o); }
   grupos = grupos.filter(([, x]) => x.length);
   return grupos.length > 1 || (grupos[0] && grupos[0][0] !== "Sin diagnóstico específico") ? grupos.map(([t, x]) => filaRes(t, x)).join("") : "";
 }
@@ -1965,7 +1989,7 @@ function secResumen(ep){
   const linea = (e) => `<div style="display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px">
       <span class="num hint">${ddmm(e.f)}</span><span><b>${esc(e.tipo)}</b> · ${esc(e.txt)}</span></div>`;
   return `<div class="panel" style="gap:12px">
-    <div><b>${esc(ep.alias)}</b> · ${esc(ep.edad_ingreso)} años · ${esc(ep.dx_texto)}${dxEspTexto(ep) ? ` <span class="hint">(${esc(dxEspTexto(ep))})</span>` : ""}<br>
+    <div><b>${esc(ep.alias)}</b> · ${esc(ep.edad_ingreso)} años · ${esc(ep.dx_texto)}${dxEspTexto(ep) ? ` <span class="hint">(${esc(dxEspTexto(ep))})</span>` : ""}${ep.dx_presuntivo ? ` <span class="hint">· presuntivo: ${esc(ep.dx_presuntivo)}</span>` : ""}<br>
       <span class="sub">${ep.estado_episodio == 2 ? `Día <span class="num">${dias(ep.fecha_ingreso, f) + 1}</span> de internación · ${esc(lugar(ep))}` : ""}${ep.antitromboticos && ep.antitromboticos != 9 ? ` · ${esc(ANTI[ep.antitromboticos])}` : ""}</span></div>
     ${ep.nota_ingreso ? `<div class="prev"><b>Ingreso</b><br>${esc(ep.nota_ingreso).replace(/\n/g, "<br>")}</div>` : ""}
     <div class="field"><span class="lbl">CRONOLOGÍA</span><div>${crono.map(linea).join("")}</div></div>
@@ -3227,7 +3251,9 @@ const A = {
   guardarAp: () => { const F = ui.form, ep = db.episodios.find(e => e.id === ui.apRef.epId), p = ep.procedimientos[ui.apRef.i];
     if (!String(F.proc_ap_dx || "").trim()){ ui.err = { ap_dx:"Escribí el diagnóstico." }; render(); return; }
     Object.assign(p, { proc_ap:1, proc_ap_dx:F.proc_ap_dx.trim(), proc_ap_grado: F.proc_ap_grado === "" ? null : +F.proc_ap_grado, proc_ap_marcadores:String(F.proc_ap_marcadores || "").trim(), proc_ap_fecha:F.proc_ap_fecha || hoy() });
-    auditar(ep, "Anatomía patológica", `${procNombre(p)} ${ddmm(p.proc_fecha)}: ${apTexto(p)}`); guardar(); toast("Anatomía patológica guardada"); A.volverAp(); },
+    const previo = ep.dx_texto, cambio = aplicarDxAp(ep);
+    auditar(ep, "Anatomía patológica", `${procNombre(p)} ${ddmm(p.proc_fecha)}: ${apTexto(p)}${cambio ? ` · diagnóstico: ${previo || "–"} → ${ep.dx_texto}` : ""}`); guardar();
+    toast(cambio ? "Guardada · el diagnóstico pasó a ser el de AP" : "Anatomía patológica guardada"); A.volverAp(); },
   apNoEnviada: () => { const ep = db.episodios.find(e => e.id === ui.apRef.epId), p = ep.procedimientos[ui.apRef.i];
     p.proc_ap = 0; auditar(ep, "Anatomía patológica", `${procNombre(p)}: marcada como no enviada`); guardar(); toast("Listo, no avisa más"); A.volverAp(); },
   nuevoCul: d => { if (d.id) ui.epId = d.id; ui.volverCul = ui.vista === "infecto" ? "infecto" : "pase";
