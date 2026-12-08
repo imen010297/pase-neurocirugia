@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.33)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.34)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1585,8 +1585,7 @@ function filaRes(t, l, det, k){
 function subRes(l, gr){
   let grupos;
   if (gr == 1){ grupos = [1, 2, 3].map(k => [TEC_GRAV[k], l.filter(e => tecGravedad(e) === k)]).concat([["GCS sin cargar", l.filter(e => tecGravedad(e) === null)]]); }
-  else if (gr == 3){ grupos = [1, 2, 3, 4, 5].map(w => ["WFNS " + ROMANO[w], l.filter(e => wfns(e) === w)]).concat([["WFNS no calculable", l.filter(e => wfns(e) === null)]]);
-    grupos = grupos.concat([1, 2, 3, 4, 5].map(h => ["Hunt-Hess " + HH[h][0], l.filter(e => e.hsa?.hunt_hess == h)])); }
+  else if (gr == 3){ grupos = [1, 2, 3, 4, 5].map(h => ["Hunt-Hess " + HH[h][0], l.filter(e => e.hsa?.hunt_hess == h)]).concat([["Hunt-Hess sin cargar", l.filter(e => !e.hsa?.hunt_hess)]]); }   /* el servicio usa Hunt-Hess al ingreso */
   else { const o = {}; l.forEach(e => (dxEstad(e).length ? dxEstad(e) : [gr == 99 ? e.dx_texto || "Sin diagnóstico" : "Sin diagnóstico específico"]).forEach(d => (o[d] ??= []).push(e))); grupos = Object.entries(o); }
   grupos = grupos.filter(([, x]) => x.length);
   return grupos.length > 1 || (grupos[0] && grupos[0][0] !== "Sin diagnóstico específico") ? grupos.map(([t, x]) => filaRes(t, x)).join("") : "";
@@ -1640,7 +1639,7 @@ function vEstadisticas(){
     <span class="hint">Una cirugía con dos procedimientos suma en ambos.</span></div>
   <h2>Resultado al alta por patología</h2><div class="panel" style="gap:0">${(() => { const l = Object.keys(GRUPO).map(gr => [gr, altas.filter(e => e.grupo_patologia == gr)]).filter(([, x]) => x.length);
       return l.length ? l.map(([gr, x]) => filaRes(GRUPO_CORTO[gr], x, subRes(x, gr), "res:" + gr)).join("") : `<span class="hint">Sin altas en este período.</span>`; })()}
-    <span class="hint" style="margin-top:8px">Tocá una patología: TEC se abre por gravedad, HSA por WFNS y Hunt-Hess, el resto por diagnóstico.</span></div>
+    <span class="hint" style="margin-top:8px">Tocá una patología: TEC se abre por gravedad, HSA por Hunt-Hess al ingreso, el resto por diagnóstico.</span></div>
   <h2>Cirugías por patología</h2><div class="panel">${barras(cuenta(cxs, x => x.e.grupo_patologia, GRUPO_CORTO), cxs.length)}</div>
   <h2>Complicaciones neuroquirúrgicas</h2><div class="panel">${barras(cuenta(compsN, x => x.c.comp_tipo, COMP))}
     ${operados.size ? `<span class="hint">Infección de sitio quirúrgico: <b class="num">${isq}</b> de <b class="num">${operados.size}</b> operados (${pct(isq, operados.size)}).</span>` : ""}</div>
