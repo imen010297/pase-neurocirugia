@@ -3558,7 +3558,7 @@ const SB_KEY = "sb_publishable_kLOH7urY9yczXAmOhnknkw_PELeVxrR";   /* clave púb
 const DOMINIO = "usuarios.pase-neurocirugia.app";                    /* correo interno usuario@dominio (no se manda ningún mail) */
 const AUTH_ITER = 100000;
 const PERFIL_LOCAL = "pase-servicio-perfil:";
-const COPIA_DIAS = 7;
+const COPIA_DIAS = 60;   /* aviso de copia de seguridad cada 2 meses */
 let sb = null, yo = null, canal = null, tiempoReal = false;
 let firmas = {}, versiones = {}, audPend = [], imgPend = {}, imgBorrarPend = [];
 let syncTimer = null, cacheTimer = null, sincronizando = false, otraVez = false;
@@ -4019,7 +4019,7 @@ vAcceso = function(){
   const a = ui.acceso ||= {}, btn = (t, ocupado) => `<button class="btn primary" type="submit" ${ocupado ? "disabled" : ""}>${ocupado ? "Un momento…" : t}</button>`;
   if (!servicioListo) return `<h1>Pase de Neurocirugía</h1><div class="sub">${errInicio ? "" : "Conectando…"}</div>
     ${errInicio ? `<div class="panel" style="margin-top:12px"><span class="err">${esc(errInicio)}</span><button class="btn" data-a="svReiniciar">Reintentar</button></div>` : ""}`;
-  if (!inicializada) return `<h1>Configuración inicial</h1><div class="sub">Se hace una sola vez: creás el usuario administrador del servicio.</div>
+  if (!inicializada) return `<img src="logo.png" alt="Neurocirugía" style="display:block;width:min(200px,55%);margin:8px auto 4px;border-radius:12px"><h1>Configuración inicial</h1><div class="sub">Se hace una sola vez: creás el usuario administrador del servicio.</div>
     <form class="panel" data-submit="svInicializar" style="margin-top:12px" autocomplete="on">
       <label class="field"><span class="lbl">TU NOMBRE</span><input type="text" id="i-n" data-f="acceso.nombre" value="${esc(a.nombre || "")}" placeholder="Iñaki"></label>
       <label class="field"><span class="lbl">USUARIO (minúsculas, sin espacios)</span><input type="text" id="i-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" data-f="acceso.usuario" value="${esc(a.usuario || "")}"></label>
@@ -4044,7 +4044,7 @@ vAcceso = function(){
       <span class="hint">No se pierde nada: los pacientes están en el servidor, no en tu teléfono.</span>
       <button class="btn" type="button" data-a="svVolverLogin">Volver</button>
     </div>`;
-  return `<h1>Pase de Neurocirugía</h1><div class="sub">Ingresá con tu usuario y contraseña.</div>
+  return `<img src="logo.png" alt="Neurocirugía" style="display:block;width:min(220px,60%);margin:8px auto 4px;border-radius:12px"><h1 style="text-align:center">Pase de Neurocirugía</h1><div class="sub" style="text-align:center">Ingresá con tu usuario y contraseña.</div>
     ${a.motivo ? `<div class="prev" style="margin-top:12px">${esc(a.motivo)}</div>` : ""}
     <form class="panel" data-submit="login" style="margin-top:12px" autocomplete="on">
       <label class="field"><span class="lbl">USUARIO</span><input type="text" id="l-u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" data-f="acceso.usuario" value="${esc(a.usuario || "")}"></label>
@@ -4160,12 +4160,12 @@ exportarTodo = async function(){
 };
 A.exportarTodo = exportarTodo;
 function diasDesdeCopia(){ return db.ultimaCopia ? dias(db.ultimaCopia.fecha, hoy()) : null; }
-const vListaBase = vLista;
-vLista = function(){
-  const d = diasDesdeCopia();
-  const aviso = esAdmin() && cargaInicial && db.episodios.length && (d === null || d >= COPIA_DIAS)
-    ? `<button class="alerta" data-a="svIrCopias" style="margin-top:12px"><b>Copia semanal</b><span>${d === null ? "Todavía no se descargó ninguna copia." : `La última copia es de hace ${d} días.`} Tocá para descargarla.</span></button>` : "";
-  return vListaBase().replace(/(<div class="sub"><span class="num">[\s\S]*?revisados<\/div>)/, `$1${aviso}`);
+function copiaPendiente(){ if (!db || !esAdmin() || !cargaInicial || !db.episodios.length) return false; const d = diasDesdeCopia(); return d === null || d >= COPIA_DIAS; }
+/* El aviso de la copia no va en el Pase: es un punto en "Más" y un recuadro en Cuenta e historial */
+const vMasBase = vMas;
+vMas = function(){
+  if (!copiaPendiente()) return vMasBase();
+  return vMasBase().replace("Usuarios, copias, contraseña y registro de cambios", `<b style="color:var(--danger)">Copia de seguridad pendiente</b> · usuarios y registro de cambios`);
 };
 
 /* Importar la copia de la versión de prueba (o una copia del servicio) */
@@ -4294,6 +4294,7 @@ vHistorial = function(){
   const fila = a => `<div class="log"><span class="num">${new Date(a.ts).toLocaleString("es-AR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" })}</span>${a.u ? ` · <span class="hint">${esc(a.u)}</span>` : ""}${a.alias ? ` · <b>${esc(a.alias)}</b>` : ""} · ${esc(a.accion)}${a.detalle ? `<br><span class="hint">${esc(a.detalle)}</span>` : ""}</div>`;
   let h = `<h1>Cuenta e historial</h1><div class="sub">Usuarios, copias y registro de cambios.</div>
   ${ui.svAviso ? `<div class="aviso" style="margin-top:12px">${esc(ui.svAviso)}</div>` : ""}
+  ${copiaPendiente() ? `<button class="alerta" data-a="svIrCopias" style="margin-top:12px"><b>Copia de seguridad pendiente</b><span>${d === null ? "Todavía no se descargó ninguna copia." : `La última es de hace ${d} días.`} Se recomienda una cada 2 meses. Tocá para descargarla.</span></button>` : ""}
   <h2>Tu cuenta</h2>
   <div class="panel">
     <span><b>${esc(yo?.nombre || yo?.usuario || "")}</b> · usuario ${esc(yo?.usuario || "")}${esAdmin() ? " · administrador" : ""}</span>
@@ -4316,7 +4317,7 @@ vHistorial = function(){
       <button class="btn primary" data-a="svDefinirCopias">Guardar contraseña de las copias</button>`;
       if (db.copia) ui.cambiandoCopias = false;
     } else {
-      h += `<span class="hint">Un archivo con <b>todo</b> (pacientes, evoluciones, cirugías, imágenes, equipo, controles e historial), cifrado con la contraseña de las copias. Descargala una vez por semana y guardala fuera del teléfono.</span>
+      h += `<span class="hint">Un archivo con <b>todo</b> (pacientes, evoluciones, cirugías, imágenes, equipo, controles e historial), cifrado con la contraseña de las copias. Descargala cada 2 meses (la app te avisa en Más) y guardala fuera del teléfono.</span>
       <span>${d === null ? "Todavía no se descargó ninguna copia." : `Última copia: ${ddmm(db.ultimaCopia.fecha)} (hace ${d} día${d === 1 ? "" : "s"}) por ${esc(db.ultimaCopia.usuario)}.`}</span>
       ${ui.expMsg ? `<span class="${ui.expMsg.startsWith("Listo") || ui.expMsg.startsWith("Contraseña de las") ? "hint" : "err"}">${esc(ui.expMsg)}</span>` : ""}
       <button class="btn primary" data-a="exportarTodo" ${ui.exportando ? "disabled" : ""}>${ui.exportando ? "Preparando la copia…" : "Descargar copia completa"}</button>
@@ -4382,6 +4383,11 @@ render = function(){
   if (ui && (ui.vista !== "historial" || ui.sub !== "usuarios")) ui.admClave = "";
   if (ui && ui.vista !== "historial") ui.sub = "";
   renderBase();
+  const bMas = document.querySelector('nav.abajo button[data-v="mas"]');
+  if (bMas && copiaPendiente()){
+    const b = bMas.querySelector(".badge");
+    if (b) b.textContent = +b.textContent + 1; else bMas.insertAdjacentHTML("beforeend", `<span class="badge num" aria-label="copia de seguridad pendiente">1</span>`);
+  }
   const v = document.querySelector("#app > .volver");   /* en Usuarios, "volver" lleva a Cuenta */
   if (v && db && ui.vista === "historial" && ui.sub === "usuarios"){ v.dataset.a = "svSub"; v.dataset.v = ""; v.textContent = "‹ Cuenta"; }
 };

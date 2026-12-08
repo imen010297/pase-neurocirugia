@@ -1,6 +1,6 @@
-/* Permite abrir la app sin señal. Versión ade7f04064: cambia sola con cada actualización. */
-const CACHE = "pase-ade7f04064";
-const BASICOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./apple-touch-icon.png", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0"];
+/* Permite abrir la app sin señal. Versión d19653d55c: cambia sola con cada actualización. */
+const CACHE = "pase-d19653d55c";
+const BASICOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./apple-touch-icon.png", "./logo.png", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASICOS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
