@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.36)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.37)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1575,8 +1575,8 @@ function estDatos(desde, hasta){
 /* Mortalidad y resultado de un grupo de altas */
 function resGrupo(l){ const ob = l.filter(e => e.alta.alta_estado_vital == 2).length, g = l.filter(e => e.alta.alta_gos !== undefined && e.alta.alta_gos !== null && e.alta.alta_gos !== ""), fav = g.filter(e => +e.alta.alta_gos >= 4).length;
   return { n:l.length, ob, mort: Math.round(ob / l.length * 100), fav: g.length ? Math.round(fav / g.length * 100) : null }; }
-/* Operado = tuvo al menos una cirugía en esa internación que no sea solo colocación de catéter de PIC (6) */
-const fueOperado = e => (e.procedimientos || []).some(p => procTipos(p).some(t => t != 6));
+/* Operado = tuvo al menos una cirugía cargada en esa internación (incluye colocación de catéter de PIC) */
+const fueOperado = e => (e.procedimientos || []).length > 0;
 function mortTexto(l){ const ob = l.filter(e => e.alta.alta_estado_vital == 2).length; return l.length ? `${Math.round(ob / l.length * 100)}% <span class="hint">(${ob}/${l.length})</span>` : "–"; }
 function filaRes(t, l, det, k){
   const r = resGrupo(l), abierto = k && ui.estAbierto === k;
@@ -1646,7 +1646,7 @@ function vEstadisticas(){
           ${abierto && ob ? `<div class="filas" style="margin-top:6px">${lst(l)}</div>` : ""}</div>`; };
       const pm = f => P ? pct(P.obitos.filter(f).length, P.altas.filter(f).length) : "";
       return fila("General", altas, "mort:g", pm(() => true)) + fila("Operados", op, "mort:o", pm(fueOperado)) + fila("No operados", no, "mort:n", pm(e => !fueOperado(e))); })() : `<span class="hint">Sin altas en este período.</span>`}
-    <span class="hint" style="margin-top:8px">Sobre las altas del período (vivos + óbitos). Cada porcentaje se calcula dentro de su grupo: óbitos operados sobre pacientes operados, y lo mismo para no operados. Operado: tuvo al menos una cirugía en esa internación; la colocación de catéter de PIC sola no cuenta.</span></div>
+    <span class="hint" style="margin-top:8px">Sobre las altas del período (vivos + óbitos). Cada porcentaje se calcula dentro de su grupo: óbitos operados sobre pacientes operados, y lo mismo para no operados. Operado: tuvo al menos una cirugía en esa internación, incluida la colocación de catéter de PIC.</span></div>
   <h2>Ingresos por patología</h2><div class="panel">${barrasExp("ing", Object.keys(GRUPO).map(gr => { const l = ingresos.filter(e => e.grupo_patologia == gr); return [GRUPO_CORTO[gr], l.length, l.length ? detalleGrupo(l, gr) : ""]; }), ingresos.length)}
     <span class="hint">Tocá una patología para ver el detalle.</span></div>
   <h2>Cirugías por procedimiento</h2><div class="panel">${barras(Object.entries(porTipo).map(([t, n]) => [PROC[t], n]))}
