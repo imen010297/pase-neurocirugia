@@ -4188,9 +4188,17 @@ function diasDesdeCopia(){ return db.ultimaCopia ? dias(db.ultimaCopia.fecha, ho
 function copiaPendiente(){ if (!db || !esAdmin() || !cargaInicial || !db.episodios.length) return false; const d = diasDesdeCopia(); return d === null || d >= COPIA_DIAS; }
 /* El aviso de la copia no va en el Pase: es un punto en "Más" y un recuadro en Cuenta e historial */
 const vMasBase = vMas;
+/* Estadísticas: solo las ven los administradores (se quita el ítem de "Más" y se bloquea la vista) */
+const vEstadisticasBase = vEstadisticas;
+vEstadisticas = function(){
+  if (!esAdmin()) return `<h1>Estadísticas</h1><div class="empty" style="margin-top:16px">Las estadísticas las ve solo el administrador del servicio.</div>`;
+  return vEstadisticasBase();
+};
 vMas = function(){
-  if (!copiaPendiente()) return vMasBase();
-  return vMasBase().replace("Usuarios, copias, contraseña y registro de cambios", `<b style="color:var(--danger)">Copia de seguridad pendiente</b> · usuarios y registro de cambios`);
+  let h = vMasBase();
+  if (!esAdmin()) h = h.replace(/<button class="fila simple" data-a="ir" data-v="estadisticas">[\s\S]*?<\/button>/, "");
+  if (!copiaPendiente()) return h;
+  return h.replace("Usuarios, copias, contraseña y registro de cambios", `<b style="color:var(--danger)">Copia de seguridad pendiente</b> · usuarios y registro de cambios`);
 };
 
 /* Importar la copia de la versión de prueba (o una copia del servicio) */

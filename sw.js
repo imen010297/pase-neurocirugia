@@ -1,5 +1,5 @@
-/* Permite abrir la app sin señal. Versión ac64a84b4c: cambia sola con cada actualización. */
-const CACHE = "pase-ac64a84b4c";
+/* Permite abrir la app sin señal. Versión 71ee1049a3: cambia sola con cada actualización. */
+const CACHE = "pase-71ee1049a3";
 const BASICOS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./apple-touch-icon.png", "./logo.png", "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(BASICOS)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
