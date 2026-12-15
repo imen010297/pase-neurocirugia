@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.39)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.40)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1575,15 +1575,11 @@ function estDatos(desde, hasta){
 /* Mortalidad y resultado de un grupo de altas */
 function resGrupo(l){ const ob = l.filter(e => e.alta.alta_estado_vital == 2).length, g = l.filter(e => e.alta.alta_gos !== undefined && e.alta.alta_gos !== null && e.alta.alta_gos !== ""), fav = g.filter(e => +e.alta.alta_gos >= 4).length;
   return { n:l.length, ob, mort: Math.round(ob / l.length * 100), fav: g.length ? Math.round(fav / g.length * 100) : null }; }
-/* Operado = tuvo al menos una cirugía cargada en esa internación (incluye colocación de catéter de PIC) */
-const fueOperado = e => (e.procedimientos || []).length > 0;
-function mortTexto(l){ const ob = l.filter(e => e.alta.alta_estado_vital == 2).length; return l.length ? `${Math.round(ob / l.length * 100)}% <span class="hint">(${ob}/${l.length})</span>` : "–"; }
 function filaRes(t, l, det, k){
   const r = resGrupo(l), abierto = k && ui.estAbierto === k;
   return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><button class="volver" ${k && det ? `data-a="estAbrir" data-v="${esc(k)}"` : "disabled"} style="padding:0;width:100%;text-align:left;color:var(--ink);cursor:${det ? "pointer" : "default"}">
     <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><b style="min-width:0">${esc(t)}${det ? ` <span style="color:var(--accent)">${abierto ? "▾" : "▸"}</span>` : ""}</b><span class="hint num" style="flex:0 0 auto">${r.n} alta${r.n === 1 ? "" : "s"}</span></div>
-    <div style="display:flex;gap:14px;font-size:13px;margin-top:2px"><span>Mortalidad <b class="num" style="color:${r.mort ? "var(--danger)" : "var(--ink)"}">${r.mort}%</b></span><span>GOS 4–5 <b class="num">${r.fav === null ? "–" : r.fav + "%"}</b></span></div>
-    <div class="hint" style="display:flex;gap:14px;margin-top:1px"><span>Operados <b class="num">${mortTexto(l.filter(fueOperado))}</b></span><span>No operados <b class="num">${mortTexto(l.filter(e => !fueOperado(e)))}</b></span></div></button>
+    <div style="display:flex;gap:14px;font-size:13px;margin-top:2px"><span>Mortalidad <b class="num" style="color:${r.mort ? "var(--danger)" : "var(--ink)"}">${r.mort}%</b></span><span>GOS 4–5 <b class="num">${r.fav === null ? "–" : r.fav + "%"}</b></span></div></button>
     ${abierto && det ? `<div style="margin:6px 0 2px 12px;padding-left:10px;border-left:2px solid var(--line-strong)">${det}</div>` : ""}</div>`;
 }
 function subRes(l, gr){
@@ -1616,27 +1612,13 @@ function vEstadisticas(){
     compN: ["Complicaciones neuroquirúrgicas", compsN.slice().sort((a, b) => a.c.comp_fecha < b.c.comp_fecha ? 1 : -1).map(({e, c}) => caso(e, ddmm(c.comp_fecha), `${compNombre(c)} · ${compTratTexto(c, e)}`))],
     compC: ["Complicaciones clínicas", compsC.slice().sort((a, b) => a.c.comp_fecha < b.c.comp_fecha ? 1 : -1).map(({e, c}) => caso(e, ddmm(c.comp_fecha), `${compNombre(c)} · ${compTratTexto(c, e)}`))],
     reint: ["Reintervenciones no programadas", reint.filter(x => x.r).map(x => caso(x.e, ddmm(x.r.proc_fecha), `${procCorto(x.p)} ${ddmm(x.p.proc_fecha)} → ${procNombre(x.r)} (día ${dias(x.p.proc_fecha, x.r.proc_fecha)})`))],
-    mort: ["Óbitos", obitos.map(e => caso(e, ddmm(e.alta.alta_fecha), `${e.dx_texto} · ${fueOperado(e) ? "operado" : "no operado"} · ${CAUSA_MUERTE[e.alta.alta_causa_muerte] || "causa sin cargar"}${e.alta.alta_causa_detalle ? " · " + e.alta.alta_causa_detalle : ""}`))],
+    mort: ["Óbitos", obitos.map(e => caso(e, ddmm(e.alta.alta_fecha), `${e.dx_texto} · ${CAUSA_MUERTE[e.alta.alta_causa_muerte] || "causa sin cargar"}${e.alta.alta_causa_detalle ? " · " + e.alta.alta_causa_detalle : ""}`))],
     estadia: ["Altas por días de internación", altas.slice().sort((a, b) => dias(b.fecha_ingreso, b.alta.alta_fecha) - dias(a.fecha_ingreso, a.alta.alta_fecha)).map(e => caso(e, `${dias(e.fecha_ingreso, e.alta.alta_fecha) + 1} días`, `${e.dx_texto} · alta ${ddmm(e.alta.alta_fecha)}`))],
     gos: ["GOS al alta", altas.slice().sort((a, b) => (b.alta.alta_gos ?? -1) - (a.alta.alta_gos ?? -1)).map(e => caso(e, e.alta.alta_gos ? `GOS ${e.alta.alta_gos}` : "GOS no evaluable", `${e.dx_texto} · mRS ${e.alta.alta_mrs ?? "no evaluable"}`))]
   };
-  const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
-  /* Al tocar MORTALIDAD se abre el desglose general / operados / no operados */
-  const mortDet = () => `<div class="gtit" style="justify-content:space-between"><span>Mortalidad</span><button class="volver" data-a="estVer" data-v="mort" style="padding:0;font-size:13px">Cerrar</button></div>
-  <div class="panel" style="gap:0">${altas.length ? (() => { const op = altas.filter(fueOperado), no = altas.filter(e => !fueOperado(e));
-      const lst = l => l.filter(e => e.alta.alta_estado_vital == 2).map(e => caso(e, ddmm(e.alta.alta_fecha), `${e.dx_texto} · ${CAUSA_MUERTE[e.alta.alta_causa_muerte] || "causa sin cargar"}`)).join("");
-      const fila = (t, l, k, ant) => { const ob = l.filter(e => e.alta.alta_estado_vital == 2).length, abierto = ui.estAbierto === k;
-        return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><button class="volver" ${ob ? `data-a="estAbrir" data-v="${k}"` : "disabled"} style="padding:0;width:100%;text-align:left;color:var(--ink);cursor:${ob ? "pointer" : "default"}">
-          <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><b>${t}${ob ? ` <span style="color:var(--accent)">${abierto ? "▾" : "▸"}</span>` : ""}</b><span class="num"><b style="color:${ob ? "var(--danger)" : "var(--ink)"}">${pct(ob, l.length)}</b> <span class="hint">${ob} de ${l.length}${k === "mort:o" ? " operados" : k === "mort:n" ? " no operados" : " altas"}</span></span></div>
-          ${comp ? `<div class="hint" style="color:var(--accent)">${esc(nombrePrev)}: <b class="num">${ant}</b></div>` : ""}</button>
-          ${abierto && ob ? `<div class="filas" style="margin-top:6px">${lst(l)}</div>` : ""}</div>`; };
-      const pm = f => P ? pct(P.obitos.filter(f).length, P.altas.filter(f).length) : "";
-      return fila("General", altas, "mort:g", pm(() => true)) + fila("Operados", op, "mort:o", pm(fueOperado)) + fila("No operados", no, "mort:n", pm(e => !fueOperado(e))); })() : `<span class="hint">Sin altas en este período.</span>`}
-    ${(() => { const ops = db.episodios.filter(e => operados.has(e.id)), sigue = ops.filter(e => e.estado_episodio != 3).length, conAltaOp = altas.filter(fueOperado).length;
-      return ops.length ? `<div class="hint" style="margin-top:8px;color:var(--ink)">En el período se operaron <b class="num">${ops.length}</b> paciente${ops.length === 1 ? "" : "s"} (${cxs.length} cirugía${cxs.length === 1 ? "" : "s"}).${sigue ? ` <b class="num">${sigue}</b> sigue${sigue === 1 ? "" : "n"} internado${sigue === 1 ? "" : "s"} y entra${sigue === 1 ? "" : "n"} en la mortalidad cuando tenga${sigue === 1 ? "" : "n"} el alta.` : ""} Los ${conAltaOp} operados de arriba son las altas del período.</div>` : ""; })()}
-    <span class="hint" style="margin-top:8px">Sobre las altas del período (vivos + óbitos). Cada porcentaje se calcula dentro de su grupo: óbitos operados sobre pacientes operados, y lo mismo para no operados. Operado: tuvo al menos una cirugía en esa internación, incluida la colocación de catéter de PIC.</span></div>`;
-  const verCasos = ui.estVer === "mort" ? mortDet() : ui.estVer && CASOS[ui.estVer] ? `<div class="gtit" style="justify-content:space-between"><span>${CASOS[ui.estVer][0]} · ${CASOS[ui.estVer][1].length}</span><button class="volver" data-a="estVer" data-v="${ui.estVer}" style="padding:0;font-size:13px">Cerrar</button></div>
+  const verCasos = ui.estVer && CASOS[ui.estVer] ? `<div class="gtit" style="justify-content:space-between"><span>${CASOS[ui.estVer][0]} · ${CASOS[ui.estVer][1].length}</span><button class="volver" data-a="estVer" data-v="${ui.estVer}" style="padding:0;font-size:13px">Cerrar</button></div>
     ${CASOS[ui.estVer][1].length ? `<div class="filas">${CASOS[ui.estVer][1].join("")}</div>` : `<div class="empty">Sin casos en este período.</div>`}` : "";
+  const pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
   return `<h1>Estadísticas</h1>
   <div class="chips" style="margin-top:10px">${[["mes", "Últimos 30 días"], ["3m", "3 meses"], ["anio", "Este año"], ["todo", "Todo"]].map(([k, t]) => `<button class="opt" data-a="estPer" data-v="${k}" aria-pressed="${per === k}" style="min-height:36px;font-size:14px">${t}</button>`).join("")}</div>
   ${per !== "todo" ? `<label class="check" style="margin-top:6px"><input type="checkbox" id="est-comp" ${comp ? "checked" : ""}> Comparar con ${per === "anio" ? "el año " + (anio - 1) : "el período anterior"}</label>` : ""}
@@ -1646,7 +1628,7 @@ function vEstadisticas(){
     ${tarjeta("COMPL. NEUROQUIRÚRGICAS", pct(pacN, ingresos.length), `${pacN} pacientes · ${compsN.length} complicaciones`, P && pct(P.pacN, P.ingresos.length), "compN")}
     ${tarjeta("COMPL. CLÍNICAS", pct(pacC, ingresos.length), `${pacC} pacientes · ${compsC.length} complicaciones`, P && pct(P.pacC, P.ingresos.length), "compC")}
     ${tarjeta("REINTERVENCIÓN NO PROGRAMADA", pct(nReint, reint.length), `${nReint} de ${reint.length} actos quirúrgicos, dentro de 30 días`, P && pct(P.reint.filter(x => x.r).length, P.reint.length), "reint")}
-    ${tarjeta("MORTALIDAD GENERAL", pct(obitos.length, altas.length), `${obitos.length} óbito${obitos.length === 1 ? "" : "s"} de ${altas.length} alta${altas.length === 1 ? "" : "s"}`, P && pct(P.obitos.length, P.altas.length), "mort")}
+    ${tarjeta("MORTALIDAD", pct(obitos.length, altas.length), `${obitos.length} óbito${obitos.length === 1 ? "" : "s"} de ${altas.length} alta${altas.length === 1 ? "" : "s"}`, P && pct(P.obitos.length, P.altas.length), "mort")}
     ${tarjeta("ESTADÍA MEDIANA", mediana !== null ? mediana + " d" : "–", estadias.length ? `rango ${estadias[0]}–${estadias[estadias.length - 1]} días` : "", P && (P.mediana !== null ? P.mediana + " d" : "–"), "estadia")}
     ${tarjeta("GOS 4–5 AL ALTA", pct(fav, conAlta.length), `${fav} de ${conAlta.length} altas con GOS`, P && pct(P.fav, P.conAlta.length), "gos")}
   </div>
