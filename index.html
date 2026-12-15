@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.37)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.38)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1646,6 +1646,8 @@ function vEstadisticas(){
           ${abierto && ob ? `<div class="filas" style="margin-top:6px">${lst(l)}</div>` : ""}</div>`; };
       const pm = f => P ? pct(P.obitos.filter(f).length, P.altas.filter(f).length) : "";
       return fila("General", altas, "mort:g", pm(() => true)) + fila("Operados", op, "mort:o", pm(fueOperado)) + fila("No operados", no, "mort:n", pm(e => !fueOperado(e))); })() : `<span class="hint">Sin altas en este período.</span>`}
+    ${(() => { const ops = db.episodios.filter(e => operados.has(e.id)), sigue = ops.filter(e => e.estado_episodio != 3).length, conAltaOp = altas.filter(fueOperado).length;
+      return ops.length ? `<div class="hint" style="margin-top:8px;color:var(--ink)">En el período se operaron <b class="num">${ops.length}</b> paciente${ops.length === 1 ? "" : "s"} (${cxs.length} cirugía${cxs.length === 1 ? "" : "s"}).${sigue ? ` <b class="num">${sigue}</b> sigue${sigue === 1 ? "" : "n"} internado${sigue === 1 ? "" : "s"} y entra${sigue === 1 ? "" : "n"} en la mortalidad cuando tenga${sigue === 1 ? "" : "n"} el alta.` : ""} Los ${conAltaOp} operados de arriba son las altas del período.</div>` : ""; })()}
     <span class="hint" style="margin-top:8px">Sobre las altas del período (vivos + óbitos). Cada porcentaje se calcula dentro de su grupo: óbitos operados sobre pacientes operados, y lo mismo para no operados. Operado: tuvo al menos una cirugía en esa internación, incluida la colocación de catéter de PIC.</span></div>
   <h2>Ingresos por patología</h2><div class="panel">${barrasExp("ing", Object.keys(GRUPO).map(gr => { const l = ingresos.filter(e => e.grupo_patologia == gr); return [GRUPO_CORTO[gr], l.length, l.length ? detalleGrupo(l, gr) : ""]; }), ingresos.length)}
     <span class="hint">Tocá una patología para ver el detalle.</span></div>
