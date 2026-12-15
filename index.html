@@ -4196,7 +4196,8 @@ vEstadisticas = function(){
 };
 vMas = function(){
   let h = vMasBase();
-  if (!esAdmin()) h = h.replace(/<button class="fila simple" data-a="ir" data-v="estadisticas">[\s\S]*?<\/button>/, "");
+  if (!esAdmin()) h = h.replace(/<button class="fila simple" data-a="ir" data-v="estadisticas">[\s\S]*?<\/button>/, "")
+    .replace(/(data-v="historial">[\s\S]*?<span class="fila-nom">)Cuenta e historial(<\/span><span class="fila-sub">)Usuarios, copias, contraseña y registro de cambios/, "$1Tu cuenta$2Contraseña y cerrar sesión");
   if (!copiaPendiente()) return h;
   return h.replace("Usuarios, copias, contraseña y registro de cambios", `<b style="color:var(--danger)">Copia de seguridad pendiente</b> · usuarios y registro de cambios`);
 };
@@ -4325,7 +4326,7 @@ vHistorial = function(){
   if (ui.sub === "usuarios" && esAdmin()) return vUsuarios();
   const d = diasDesdeCopia(), rec = recordadoHasta;
   const fila = a => `<div class="log"><span class="num">${new Date(a.ts).toLocaleString("es-AR", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" })}</span>${a.u ? ` · <span class="hint">${esc(a.u)}</span>` : ""}${a.alias ? ` · <b>${esc(a.alias)}</b>` : ""} · ${esc(a.accion)}${a.detalle ? `<br><span class="hint">${esc(a.detalle)}</span>` : ""}</div>`;
-  let h = `<h1>Cuenta e historial</h1><div class="sub">Usuarios, copias y registro de cambios.</div>
+  let h = `<h1>${esAdmin() ? "Cuenta e historial" : "Tu cuenta"}</h1><div class="sub">${esAdmin() ? "Usuarios, copias y registro de cambios." : "Contraseña y sesión."}</div>
   ${ui.svAviso ? `<div class="aviso" style="margin-top:12px">${esc(ui.svAviso)}</div>` : ""}
   ${copiaPendiente() ? `<button class="alerta" data-a="svIrCopias" style="margin-top:12px"><b>Copia de seguridad pendiente</b><span>${d === null ? "Todavía no se descargó ninguna copia." : `La última es de hace ${d} días.`} Se recomienda una cada 2 meses. Tocá para descargarla.</span></button>` : ""}
   <h2>Tu cuenta</h2>
@@ -4374,6 +4375,7 @@ vHistorial = function(){
       : `<button class="btn danger" data-a="svPedirBorrarTodo">Borrar todos los pacientes…</button>`}
     </div>`;
   }
+  if (!esAdmin()) return h;   /* el registro de cambios lo ve solo el administrador */
   h += `<h2>Cambios recientes</h2>
   <div class="panel" style="margin-top:12px;gap:0">${[...db.auditoria].sort((x, y) => x.ts < y.ts ? 1 : -1).slice(0, 100).map(fila).join("") || `<span class="hint">Sin cambios todavía.</span>`}</div>`;
   return h;
