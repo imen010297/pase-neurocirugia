@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.40)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.41)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1606,6 +1606,29 @@ function vEstadisticas(){
   const tarjeta = (t, v, sub, antes, k) => `<button class="panel" data-a="estVer" data-v="${k}" style="gap:2px;padding:12px;text-align:left;font:inherit;color:inherit;cursor:pointer;${ui.estVer === k ? "border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)" : ""}"><span class="lbl">${t}</span><b class="num" style="font-size:24px">${v}</b>${sub ? `<span class="hint">${sub}</span>` : ""}${comp ? `<span class="hint" style="color:var(--accent)">${esc(nombrePrev)}: <b class="num">${antes}</b></span>` : ""}</button>`;
   const caso = (e, t, sub) => `<button class="fila" data-a="${e.estado_episodio == 3 ? "verAlta" : "abrirFicha"}" data-id="${e.id}" style="--lc:var(--accent)"><span class="barra"></span>
     <span class="fila-txt"><span class="fila-nom">${esc(e.alias)}<small>${esc(t)}</small></span><span class="fila-sub" style="white-space:normal">${esc(sub)}</span></span><span class="est">›</span></button>`;
+  /* Resultados de los pacientes operados con un procedimiento (contando los que siguen internados).
+     Complicaciones: las de esa internación desde la fecha de la primera cirugía de ese tipo. */
+  const detalleProc = t => {
+    const fx = new Map();
+    cxs.forEach(({ e, p }) => { if (procTipos(p).some(y => y == t) && (!fx.has(e) || p.proc_fecha < fx.get(e))) fx.set(e, p.proc_fecha); });
+    const l = [...fx.keys()], n = l.length; if (!n) return "";
+    const inter = l.filter(e => e.estado_episodio != 3), ob = l.filter(e => e.estado_episodio == 3 && e.alta.alta_estado_vital == 2), vivos = n - inter.length - ob.length;
+    const cs = l.flatMap(e => e.complicaciones.filter(c => (c.comp_fecha || "") >= fx.get(e)).map(c => ({ e, c })));
+    const conC = new Set(cs.map(x => x.e)).size, pc = (a, b) => b ? Math.round(a / b * 100) + "%" : "–";
+    const nom = c => c.comp_tipo == 99 ? c.comp_otra || "Otra" : COMP[c.comp_tipo] || "Sin tipo";
+    const bloque = (tit, l2) => l2.length ? `<span class="lbl" style="margin-top:6px">${tit}</span>${barras(cuenta(l2, x => nom(x.c), {}), l2.length)}` : "";
+    const estado = e => e.estado_episodio != 3 ? "internado" : e.alta.alta_estado_vital == 2 ? "óbito" : "alta vivo";
+    return `<div style="display:flex;flex-direction:column;gap:6px;font-size:14px">
+      <span><b class="num">${n}</b> paciente${n === 1 ? "" : "s"} · ${inter.length} internado${inter.length === 1 ? "" : "s"} · ${vivos} alta vivo${vivos === 1 ? "" : "s"} · ${ob.length} óbito${ob.length === 1 ? "" : "s"}</span>
+      <span>Mortalidad <b class="num" style="color:${ob.length ? "var(--danger)" : "var(--ink)"}">${pc(ob.length, n)}</b> <span class="hint">${ob.length} de ${n}, contando los internados${inter.length && n > inter.length ? ` · entre los que ya tienen alta: ${pc(ob.length, n - inter.length)}` : ""}</span></span>
+      <span>Con complicaciones <b class="num">${pc(conC, n)}</b> <span class="hint">${conC} de ${n} pacientes · ${cs.length} ${cs.length === 1 ? "complicación" : "complicaciones"} en total</span></span>
+      ${bloque("Complicaciones neuroquirúrgicas", cs.filter(x => compClase(x.c) === "neuro"))}
+      ${bloque("Complicaciones clínicas y otras", cs.filter(x => compClase(x.c) !== "neuro"))}
+      <span class="lbl" style="margin-top:6px">Pacientes</span>
+      <div class="filas">${l.sort((a, b) => fx.get(a) < fx.get(b) ? 1 : -1).map(e => { const k = cs.filter(x => x.e === e).map(x => nom(x.c));
+        return caso(e, ddmm(fx.get(e)), `${e.dx_texto} · ${estado(e)} · ${k.length ? k.join(", ") : "sin complicaciones"}`); }).join("")}</div>
+      <span class="hint">Complicaciones de esa internación desde el día de la cirugía.</span></div>`;
+  };
   const CASOS = {
     ingresos: ["Ingresos", ingresos.slice().sort((a, b) => a.fecha_ingreso < b.fecha_ingreso ? 1 : -1).map(e => caso(e, ddmm(e.fecha_ingreso), `${GRUPO_CORTO[e.grupo_patologia] || ""} · ${e.dx_texto}`))],
     cirugias: ["Cirugías", cxs.slice().sort((a, b) => a.p.proc_fecha < b.p.proc_fecha ? 1 : -1).map(({e, p}) => caso(e, ddmm(p.proc_fecha), `${procNombre(p)} · ${p.proc_caracter == 2 ? "guardia" : "programada"}`))],
@@ -1635,8 +1658,8 @@ function vEstadisticas(){
   ${verCasos || `<div class="hint" style="margin-top:6px">Tocá un recuadro para ver los pacientes que lo forman.</div>`}
   <h2>Ingresos por patología</h2><div class="panel">${barrasExp("ing", Object.keys(GRUPO).map(gr => { const l = ingresos.filter(e => e.grupo_patologia == gr); return [GRUPO_CORTO[gr], l.length, l.length ? detalleGrupo(l, gr) : ""]; }), ingresos.length)}
     <span class="hint">Tocá una patología para ver el detalle.</span></div>
-  <h2>Cirugías por procedimiento</h2><div class="panel">${barras(Object.entries(porTipo).map(([t, n]) => [PROC[t], n]))}
-    <span class="hint">Una cirugía con dos procedimientos suma en ambos.</span></div>
+  <h2>Cirugías por procedimiento</h2><div class="panel">${barrasExp("proc", Object.entries(porTipo).map(([t, n]) => [PROC[t], n, detalleProc(t)]))}
+    <span class="hint">Una cirugía con dos procedimientos suma en ambos. Tocá un procedimiento para ver cómo les fue a esos pacientes.</span></div>
   <h2>Resultado al alta por patología</h2><div class="panel" style="gap:0">${(() => { const l = Object.keys(GRUPO).map(gr => [gr, altas.filter(e => e.grupo_patologia == gr)]).filter(([, x]) => x.length);
       return l.length ? l.map(([gr, x]) => filaRes(GRUPO_CORTO[gr], x, subRes(x, gr), "res:" + gr)).join("") : `<span class="hint">Sin altas en este período.</span>`; })()}
     <span class="hint" style="margin-top:8px">Tocá una patología: TEC se abre por gravedad, HSA por Hunt-Hess al ingreso, el resto por diagnóstico.</span></div>
