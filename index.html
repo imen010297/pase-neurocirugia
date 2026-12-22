@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.43)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.44)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1739,6 +1739,7 @@ function vFavoritos(){
       <div class="row"><button class="btn danger small" data-a="favBorrarCarp" data-v="1">Eliminar carpeta</button><button class="btn small" data-a="favBorrarCarp" data-v="0">Cancelar</button></div>`
     : `<button class="btn small danger" data-a="favBorrarCarp" data-v="ask">Eliminar carpeta…</button>`}</div>` : ""}`;
 }
+const VERSION_APP = "0.44";   /* se muestra al pie de Más para saber si el teléfono ya tiene la última */
 /* Más: lo que no se usa en cada pase */
 function vMas(){
   const altas = db.episodios.filter(e => e.estado_episodio == 3), vivos = altas.filter(e => e.alta.alta_estado_vital == 1).length;
@@ -1753,7 +1754,8 @@ function vMas(){
     ${item("equipo", "Equipo quirúrgico", `${eqActivos().length} activos`)}
     ${item("historial", "Cuenta e historial", "Usuarios, copias, contraseña y registro de cambios")}
   </div>
-  <div class="filas" style="margin-top:16px"><button class="fila simple" data-a="bloquear"><span class="fila-txt"><span class="fila-nom" style="color:var(--danger)">Cerrar sesión</span></span></button></div>`;
+  <div class="filas" style="margin-top:16px"><button class="fila simple" data-a="bloquear"><span class="fila-txt"><span class="fila-nom" style="color:var(--danger)">Cerrar sesión</span></span></button></div>
+  <div class="hint" style="text-align:center;margin-top:16px">Versión ${VERSION_APP}</div>`;
 }
 /* Hoja de acciones del botón + */
 function vSheet(){
