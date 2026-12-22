@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.41)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.42)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1185,8 +1185,8 @@ function render(){
   fab.hidden = !(ui.vista === "lista" || ui.vista === "pase" || ui.vista === "quirofano") || !!ui.sheet;
   const V = { lista:vLista, pase:vPase, ingreso:vIngreso, cirugia:vCirugia, complicacion:vComplicacion, alta:vAlta, internar:vInternar,
               tratamiento:vTratamiento, preq:vPreq, programar:vProgramar, evoEditar:vEvoEditar, imgEditor:vImgEditor, imgVer:vImgVer,
-              pendientes:vPendientes, altas:vAltas, historial:vHistorial, equipo:vEquipo, clave:vClave, mas:vMas, programado:vProgramado, quirofano:vQuirofano, altaVer:vAltaVer, seguimiento:vSeguimiento, cultivo:vCultivo, infecto:vInfecto, ap:vAp, apLista:vApLista, epVer:vEpVer, lcr:vLcr, eqVer:vEqVer, estadisticas:vEstadisticas };
-  const atras = ["altas", "equipo", "historial", "clave", "estadisticas"].includes(ui.vista) ? `<button class="volver" data-a="ir" data-v="mas">‹ Más</button>` : "";
+              pendientes:vPendientes, altas:vAltas, historial:vHistorial, equipo:vEquipo, clave:vClave, mas:vMas, programado:vProgramado, quirofano:vQuirofano, altaVer:vAltaVer, seguimiento:vSeguimiento, cultivo:vCultivo, infecto:vInfecto, ap:vAp, apLista:vApLista, epVer:vEpVer, lcr:vLcr, eqVer:vEqVer, estadisticas:vEstadisticas, fav:vFav, favoritos:vFavoritos };
+  const atras = ["altas", "equipo", "historial", "clave", "estadisticas", "favoritos"].includes(ui.vista) ? `<button class="volver" data-a="ir" data-v="mas">‹ Más</button>` : "";
   app.innerHTML = atras + V[ui.vista]();
   sh.innerHTML = ui.sheet ? vSheet() : "";
   if (ui.vista === "imgEditor") prepararEditor();
@@ -1675,6 +1675,47 @@ function vEstadisticas(){
     `<button class="volver" data-a="verEq" data-v="${id}" style="padding:4px 0;display:flex;justify-content:space-between;width:100%;color:var(--ink);font-size:14px"><span>${esc(eqNombre(id) || "Sin nombre")}</span><span class="num">${c} cirujano · ${a} ayudante ›</span></button>`).join("") : `<span class="hint">Sin datos en este período.</span>`}</div>
   <div class="hint" style="margin-top:12px">Se calcula con todo lo cargado, incluidos los pacientes de ejemplo mientras no los borres. Para publicar, los números se sacan de la exportación desidentificada, no de esta pantalla.</div>`;
 }
+/* ---------- Casos guardados (favoritos) ----------
+   Se marca al PACIENTE (todas sus internaciones: NC-0007-E1, E2…), no a una internación.
+   Son personales: cada usuario tiene su lista (en la versión del servicio, favUsuario() es el id del usuario). */
+const FAV_ETQ = ["Congreso", "Ateneo", "Publicación", "Imágenes", "Docencia"];
+const FAV_ESTADO = {1:"Idea", 2:"En preparación", 3:"Presentado"};
+function favUsuario(){ return "yo"; }
+const pacClave = ep => ep.id.replace(/-E\d+$/, "");
+function misFavs(){ db.favoritos ??= {}; return db.favoritos[favUsuario()] ??= {}; }
+const favDe = ep => (db.favoritos?.[favUsuario()] || {})[pacClave(ep)] || null;
+/* La internación más reciente de un paciente guardado */
+function favUltimaEp(pac){ return db.episodios.filter(e => pacClave(e) === pac).sort((a, b) => (a.fecha_ingreso || "") < (b.fecha_ingreso || "") ? 1 : -1)[0] || null; }
+const botonFav = ep => { const f = favDe(ep); return `<button class="volver" data-a="favAbrir" data-id="${ep.id}" aria-label="${f ? "Editar caso guardado" : "Guardar como caso interesante"}" title="${f ? "Caso guardado" : "Guardar caso"}" style="padding:0 0 0 8px;font-size:24px;line-height:1;color:${f ? "#e5b434" : "var(--muted)"}">${f ? "★" : "☆"}</button>`; };
+function vFav(){
+  const ep = db.episodios.find(e => e.id === ui.epId), F = ui.form, ya = !!favDe(ep);
+  return `<h1>${ya ? "Caso guardado" : "Guardar caso"}</h1><div class="sub">${esc(ep.alias)} · ${esc(ep.dx_texto)}</div>
+  <div class="panel" style="margin-top:12px">
+    <label class="field"><span class="lbl">POR QUÉ ES INTERESANTE (opcional)</span><textarea id="fav-n" data-f="form.nota" placeholder="Ej.: HSD crónico bilateral por hipotensión de LCR. Sin datos identificatorios.">${esc(F.nota || "")}</textarea></label>
+    <div class="field"><span class="lbl">ETIQUETAS (opcional)</span><div class="chips">${FAV_ETQ.map(t => `<button class="opt" data-a="favEtq" data-v="${esc(t)}" aria-pressed="${F.etiquetas.includes(t)}">${t}</button>`).join("")}</div></div>
+    <div class="field"><span class="lbl">ESTADO</span><div class="chips">${Object.entries(FAV_ESTADO).map(([k, t]) => `<button class="opt" data-a="favEstado" data-v="${k}" aria-pressed="${F.estado == k}">${t}</button>`).join("")}</div></div>
+    ${F.estado == 3 ? `<label class="field"><span class="lbl">DÓNDE SE PRESENTÓ</span><input type="text" id="fav-d" data-f="form.donde" value="${esc(F.donde || "")}" placeholder="Congreso, ateneo, revista"></label>
+    <label class="field"><span class="lbl">FECHA</span><input type="date" id="fav-f" data-f="form.fecha" value="${esc(F.fecha || "")}"></label>` : ""}
+    <span class="hint">Se guarda el paciente, con todas sus internaciones y controles. La lista es tuya: los demás usuarios no ven qué casos guardaste.</span>
+    <div class="row"><button class="btn primary" data-a="favGuardar">Guardar</button><button class="btn" data-a="favCancelar">Cancelar</button></div>
+  </div>
+  ${ya ? `<div class="row" style="margin-top:12px"><button class="btn danger" data-a="favQuitar">Quitar de casos guardados</button></div>` : ""}`;
+}
+function vFavoritos(){
+  const favs = db.favoritos?.[favUsuario()] || {}, fe = ui.favEtq || "", fs = ui.favEst || "";
+  const l = Object.entries(favs).map(([pac, f]) => ({ pac, f, ep:favUltimaEp(pac) })).filter(x => x.ep)
+    .filter(x => (!fe || (x.f.etiquetas || []).includes(fe)) && (!fs || x.f.estado == fs))
+    .sort((a, b) => (a.f.desde || "") < (b.f.desde || "") ? 1 : -1);
+  const chip = (k, v, t, act) => `<button class="opt" data-a="favFiltro" data-k="${k}" data-v="${esc(v)}" aria-pressed="${act}">${t}</button>`;
+  return `<h1>Casos guardados</h1><div class="sub">Pacientes que marcaste con ☆ por ser interesantes.</div>
+  <div class="chips" style="margin-top:12px">${chip("etq", "", "Todos", !fe)}${FAV_ETQ.map(t => chip("etq", t, t, fe === t)).join("")}</div>
+  <div class="chips" style="margin-top:6px">${chip("est", "", "Cualquier estado", !fs)}${Object.entries(FAV_ESTADO).map(([k, t]) => chip("est", k, t, fs == k)).join("")}</div>
+  <div class="filas" style="margin-top:12px">${l.map(({ f, ep }) => { const n = internacionesDe(ep).length;
+    return `<button class="fila" data-a="favVer" data-id="${ep.id}" style="--lc:#e5b434"><span class="barra"></span><span class="fila-txt">
+      <span class="fila-nom">★ ${esc(ep.alias)}<small>${ep.estado_episodio == 2 ? "internado" : ep.alta ? (ep.alta.alta_estado_vital == 2 ? "óbito" : "alta") : ""}${n > 1 ? ` · ${n} internaciones` : ""}</small></span>
+      <span class="fila-sub" style="white-space:normal">${esc(ep.dx_texto)}${f.nota ? `<br><span style="color:var(--ink)">${esc(f.nota)}</span>` : ""}<br>${[FAV_ESTADO[f.estado] + (f.estado == 3 && f.donde ? ": " + f.donde + (f.fecha ? " (" + ddmm(f.fecha) + ")" : "") : ""), ...(f.etiquetas || [])].map(t => `<span class="tag mute">${esc(t)}</span>`).join(" ")}</span></span><span class="est">›</span></button>`; }).join("")
+    || `<div class="empty">${Object.keys(favs).length ? "Ningún caso coincide con el filtro." : "Todavía no guardaste ningún caso. Tocá la ☆ al lado del nombre en la ficha del paciente."}</div>`}</div>`;
+}
 /* Más: lo que no se usa en cada pase */
 function vMas(){
   const altas = db.episodios.filter(e => e.estado_episodio == 3), vivos = altas.filter(e => e.alta.alta_estado_vital == 1).length;
@@ -1684,6 +1725,7 @@ function vMas(){
     ${item("altas", "Altas y consultorio", (() => { const n = altas.filter(e => ctrlEstado(e) && ctrlEstado(e).d <= 0).length; return `${vivos} vivos · ${altas.length - vivos} óbitos${n ? ` · <b style="color:var(--danger)">${n} control${n > 1 ? "es" : ""} para hoy</b>` : ""}`; })())}
     ${item("estadisticas", "Estadísticas", "Ingresos, cirugías, complicaciones y resultados")}
     ${item("infecto", "ATB y cultivos", "Internados con antibiótico en curso o cultivos pendientes")}
+    ${item("favoritos", "Casos guardados", (() => { const n = Object.keys(db.favoritos?.[favUsuario()] || {}).length; return n ? `${n} paciente${n === 1 ? "" : "s"} marcado${n === 1 ? "" : "s"} como interesante${n === 1 ? "" : "s"}` : "Pacientes interesantes para presentar"; })())}
     ${item("apLista", "Anatomía patológica", (() => { const v = apVencidas().length, t = apSinResultado().length; return `${t} sin resultado${v ? ` · <b style="color:var(--danger)">${v} para revisar</b>` : ""}`; })())}
     ${item("equipo", "Equipo quirúrgico", `${eqActivos().length} activos`)}
     ${item("historial", "Cuenta e historial", "Usuarios, copias, contraseña y registro de cambios")}
@@ -1819,7 +1861,7 @@ function vPase(){
   const lst = internados().map(e => e.id), pos = lst.indexOf(ep.id);
   return `<div style="display:flex;justify-content:space-between;align-items:baseline"><button class="volver" data-a="ir" data-v="${ep.costado ? "altas" : "lista"}">‹ ${ep.costado ? "Altas" : "Lista"}</button>
     ${pos >= 0 ? `<span class="hint num" style="padding-top:12px">${pos > 0 ? `<button class="volver" data-a="vecino" data-v="-1" aria-label="Paciente anterior" style="padding:0 10px">‹</button>` : ""}${pos + 1} de ${lst.length}${pos < lst.length - 1 ? `<button class="volver" data-a="vecino" data-v="1" aria-label="Paciente siguiente" style="padding:0 0 0 10px">›</button>` : ""}</span>` : ""}</div>
-  <div class="ficha-cab"><h1>${esc(ep.alias)}</h1><button class="loc" data-a="ubicRapida" style="--lc:var(${UBIC_COLOR[ep.ubicacion]});border:1px solid var(--line-strong);background:var(--surface);border-radius:8px;padding:4px 8px;cursor:pointer" aria-label="Cambiar ubicación o cama">${esc(lugar(ep))} ✎</button></div>
+  <div class="ficha-cab"><h1>${esc(ep.alias)}${botonFav(ep)}</h1><button class="loc" data-a="ubicRapida" style="--lc:var(${UBIC_COLOR[ep.ubicacion]});border:1px solid var(--line-strong);background:var(--surface);border-radius:8px;padding:4px 8px;cursor:pointer" aria-label="Cambiar ubicación o cama">${esc(lugar(ep))} ✎</button></div>
   <div class="sub">${esc(ep.dx_texto)} · <span class="num">día ${dias(ep.fecha_ingreso, f) + 1}</span>${mod === "HSA" ? ` · <span class="num">día ${dias(ep.fecha_evento, f)}</span> del ictus` : ""}</div>
   ${tags.length ? `<div class="chips" style="margin-top:8px">${tags.join("")}</div>` : ""}
   ${ep.costado ? `<div class="prev" style="margin-top:10px;border-left-color:var(--accent)">Seguimiento de costado desde ${ddmm(ep.costado.desde)} · a cargo de ${esc(ep.costado.servicio)}${ep.costado.motivo ? " · " + esc(ep.costado.motivo) : ""}. <button class="volver" data-a="volverAlPase" style="padding:0">Volver al pase</button></div>` : ""}
@@ -2904,7 +2946,7 @@ function tarjetaInternacion(ep, abierta){
 function vEpVer(){
   const ep = db.episodios.find(e => e.id === ui.epId), prev = [...ep.evoluciones].sort((a, b) => a.evo_fecha < b.evo_fecha ? 1 : -1);
   return `<button class="volver" data-a="volverEpVer">‹ Volver</button>
-  <div class="ficha-cab"><h1>${esc(ep.alias)}</h1></div><div class="sub">Internación del ${ddmm(ep.fecha_ingreso)}${ep.alta ? ` al ${ddmm(ep.alta.alta_fecha)}` : ""}</div>
+  <div class="ficha-cab"><h1>${esc(ep.alias)}${botonFav(ep)}</h1></div><div class="sub">Internación del ${ddmm(ep.fecha_ingreso)}${ep.alta ? ` al ${ddmm(ep.alta.alta_fecha)}` : ""}</div>
   <div style="margin-top:12px">${secResumen(ep)}</div>
   ${ep.imagenes.length ? `<h2>Imágenes · ${ep.imagenes.length}</h2><div class="panel">${thumbsGrupos(ep)}</div>` : ""}
   <h2>Evoluciones · ${prev.length}</h2>
@@ -2915,7 +2957,7 @@ function vAltaVer(){
   const segs = [...(ep.seguimientos || [])].sort((x, y) => x.seg_fecha < y.seg_fecha ? 1 : -1), pend = segPendiente(ep);
   const ints = internacionesDe(ep);
   return `<button class="volver" data-a="ir" data-v="altas">‹ Altas</button>
-  <div class="ficha-cab"><h1>${esc(ep.alias)}</h1>${ctrlEstado(ep) ? `<span class="tag ${ctrlEstado(ep).cls}">${esc(ctrlEstado(ep).txt)}</span>` : pend ? `<span class="tag warn">Ventana del control de ${pend} meses</span>` : ""}</div>
+  <div class="ficha-cab"><h1>${esc(ep.alias)}${botonFav(ep)}</h1>${ctrlEstado(ep) ? `<span class="tag ${ctrlEstado(ep).cls}">${esc(ctrlEstado(ep).txt)}</span>` : pend ? `<span class="tag warn">Ventana del control de ${pend} meses</span>` : ""}</div>
   <div class="sub">${ep.edad_ingreso} años · ${ints.length} internaci${ints.length === 1 ? "ón" : "ones"} en el servicio</div>
   <h2>${ints.length === 1 ? "Internación" : "Internaciones · " + ints.length}</h2>
   ${ints.map(e => tarjetaInternacion(e)).join("")}
@@ -3216,6 +3258,18 @@ document.addEventListener("submit", e => { e.preventDefault(); ACCESO[e.target.d
 /* ---------- 13. ACCIONES (qué hace cada botón) ---------------------- */
 function setPath(obj, path, val){ const k = path.split("."); let o = obj; while (k.length > 1) o = o[k.shift()] ??= {}; o[k[0]] = val; }
 const A = {
+  favAbrir: d => { const ep = db.episodios.find(e => e.id === d.id), f = favDe(ep);
+    ui.favVolver = { vista:ui.vista, epId:ui.epId, sub:ui.sub }; ui.epId = d.id;
+    ui.form = f ? { ...f, etiquetas:[...(f.etiquetas || [])] } : { nota:"", etiquetas:[], estado:1, donde:"", fecha:"" }; ir("fav"); },
+  favEtq: d => { const l = ui.form.etiquetas, i = l.indexOf(d.v); if (i >= 0) l.splice(i, 1); else l.push(d.v); render(); },
+  favEstado: d => { ui.form.estado = +d.v; render(); },
+  favCancelar: () => { const v = ui.favVolver || { vista:"lista" }; ui.epId = v.epId; ir(v.vista, { sub:v.sub }); },
+  favGuardar: () => { const ep = db.episodios.find(e => e.id === ui.epId), F = ui.form, m = misFavs(), k = pacClave(ep);
+    m[k] = { nota:String(F.nota || "").trim(), etiquetas:F.etiquetas, estado:F.estado || 1, donde:F.estado == 3 ? String(F.donde || "").trim() : "", fecha:F.estado == 3 ? F.fecha || "" : "", desde:m[k]?.desde || new Date().toISOString() };
+    guardar(); toast("Caso guardado ★"); A.favCancelar(); },
+  favQuitar: () => { const ep = db.episodios.find(e => e.id === ui.epId); delete misFavs()[pacClave(ep)]; guardar(); toast("Quitado de casos guardados"); A.favCancelar(); },
+  favFiltro: d => { if (d.k === "etq") ui.favEtq = d.v; else ui.favEst = d.v; render(); },
+  favVer: d => { const ep = db.episodios.find(e => e.id === d.id); if (ep.estado_episodio == 2) abrirPase(ep.id, "ficha"); else { ui.epId = ep.id; if (!ep.alta) ui.volverEpVer = { vista:"favoritos" }; ir(ep.alta ? "altaVer" : "epVer"); } },
   ir: d => ir(d.v),
   abrir: d => abrirPase(d.id),
   nuevo: d => nuevoForm(d.modo),
@@ -3641,6 +3695,8 @@ function claveTemporal(){
 function perfilLocal(u){ return leerJSON(PERFIL_LOCAL + u); }
 function guardarPerfilLocal(p){ const { id, usuario, nombre, rol, clave_envuelta, sal, iter } = p; escribir(PERFIL_LOCAL + usuario, { id, usuario, nombre, rol, clave_envuelta, sal, iter }); }
 const esAdmin = () => yo?.rol === "admin";
+/* Casos guardados: cada usuario tiene su propia lista dentro de db.favoritos[id del usuario] */
+favUsuario = function(){ return yo?.id || "yo"; };
 function esSinRed(e){
   const m = String(e?.message || e || "");
   return !navigator.onLine || e?.name === "AuthRetryableFetchError" || e?.status === 0 || /failed to fetch|load failed|network|fetch/i.test(m);
@@ -4243,7 +4299,10 @@ async function importarCopia(){
     for (const ep of d.episodios || []) if (!existentes.has(ep.id)){ normalizar(ep); db.episodios.push(ep); nuevos.push(ep.id); }
     const eqIds = new Set(db.equipo.map(m => m.id)); let nEq = 0;
     for (const m of d.equipo || []) if (!eqIds.has(m.id)){ db.equipo.push(m); nEq++; }
-    for (const [k, v] of Object.entries(metaDe(d))) if (!(k in db) && !["copia", "ultimaCopia"].includes(k)) db[k] = v;
+    for (const [k, v] of Object.entries(metaDe(d))) if (!(k in db) && !["copia", "ultimaCopia", "favoritos"].includes(k)) db[k] = v;
+    /* los casos guardados de la versión de prueba ("yo") pasan a ser de quien importa */
+    const favPrueba = d.favoritos?.yo || d.favoritos?.[yo.id];
+    if (favPrueba){ db.favoritos ??= {}; db.favoritos[yo.id] = { ...favPrueba, ...(db.favoritos[yo.id] || {}) }; }
     const viejas = (d.auditoria || []).slice(0, 2000).reverse();
     for (const a of viejas){ const x = { ...a, u:a.u || "(versión de prueba)" }; audPend.push(x); }
     db.auditoria = [...db.auditoria, ...viejas.slice().reverse()].sort((x, y) => x.ts < y.ts ? 1 : -1).slice(0, 600);
