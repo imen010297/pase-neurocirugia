@@ -202,7 +202,7 @@ nav.abajo .badge{position:absolute;top:4px;left:calc(50% + 8px)}
 
 <script>
 /* =====================================================================
-   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.42)
+   PASE DE NEUROCIRUGÍA · versión del servicio (generada de la de prueba 0.43)
    Un solo archivo. Los nombres de los campos coinciden con el diccionario
    de datos (v0.5) para que la exportación futura sea directa.
    ===================================================================== */
@@ -1186,7 +1186,7 @@ function render(){
   const V = { lista:vLista, pase:vPase, ingreso:vIngreso, cirugia:vCirugia, complicacion:vComplicacion, alta:vAlta, internar:vInternar,
               tratamiento:vTratamiento, preq:vPreq, programar:vProgramar, evoEditar:vEvoEditar, imgEditor:vImgEditor, imgVer:vImgVer,
               pendientes:vPendientes, altas:vAltas, historial:vHistorial, equipo:vEquipo, clave:vClave, mas:vMas, programado:vProgramado, quirofano:vQuirofano, altaVer:vAltaVer, seguimiento:vSeguimiento, cultivo:vCultivo, infecto:vInfecto, ap:vAp, apLista:vApLista, epVer:vEpVer, lcr:vLcr, eqVer:vEqVer, estadisticas:vEstadisticas, fav:vFav, favoritos:vFavoritos };
-  const atras = ["altas", "equipo", "historial", "clave", "estadisticas", "favoritos"].includes(ui.vista) ? `<button class="volver" data-a="ir" data-v="mas">‹ Más</button>` : "";
+  const atras = (["altas", "equipo", "historial", "clave", "estadisticas"].includes(ui.vista) || (ui.vista === "favoritos" && !ui.favCarpeta)) ? `<button class="volver" data-a="ir" data-v="mas">‹ Más</button>` : "";
   app.innerHTML = atras + V[ui.vista]();
   sh.innerHTML = ui.sheet ? vSheet() : "";
   if (ui.vista === "imgEditor") prepararEditor();
@@ -1677,22 +1677,29 @@ function vEstadisticas(){
 }
 /* ---------- Casos guardados (favoritos) ----------
    Se marca al PACIENTE (todas sus internaciones: NC-0007-E1, E2…), no a una internación.
-   Son personales: cada usuario tiene su lista (en la versión del servicio, favUsuario() es el id del usuario). */
-const FAV_ETQ = ["Congreso", "Ateneo", "Publicación", "Imágenes", "Docencia"];
+   Cada caso puede ir en una o varias CARPETAS que crea el usuario ("Aneurismas", "Congreso 2027"…) o en ninguna.
+   Son personales: cada usuario tiene su lista (en la versión del servicio, favUsuario() es el id del usuario).
+   db.favoritos[usuario][paciente] = { nota, carpetas:[nombres], estado, donde, fecha, desde }
+   db.favCarpetas[usuario] = [nombres de carpetas, en orden de creación] */
 const FAV_ESTADO = {1:"Idea", 2:"En preparación", 3:"Presentado"};
 function favUsuario(){ return "yo"; }
 const pacClave = ep => ep.id.replace(/-E\d+$/, "");
 function misFavs(){ db.favoritos ??= {}; return db.favoritos[favUsuario()] ??= {}; }
+function misCarpetas(){ db.favCarpetas ??= {}; const l = db.favCarpetas[favUsuario()] ??= [];
+  /* carpetas usadas en casos que no estén en la lista (p. ej. etiquetas de la versión 0.42) */
+  Object.values(db.favoritos?.[favUsuario()] || {}).forEach(f => { if (f.etiquetas && !f.carpetas){ f.carpetas = f.etiquetas; delete f.etiquetas; } (f.carpetas || []).forEach(c => { if (!l.includes(c)) l.push(c); }); });
+  return l; }
 const favDe = ep => (db.favoritos?.[favUsuario()] || {})[pacClave(ep)] || null;
-/* La internación más reciente de un paciente guardado */
 function favUltimaEp(pac){ return db.episodios.filter(e => pacClave(e) === pac).sort((a, b) => (a.fecha_ingreso || "") < (b.fecha_ingreso || "") ? 1 : -1)[0] || null; }
 const botonFav = ep => { const f = favDe(ep); return `<button class="volver" data-a="favAbrir" data-id="${ep.id}" aria-label="${f ? "Editar caso guardado" : "Guardar como caso interesante"}" title="${f ? "Caso guardado" : "Guardar caso"}" style="padding:0 0 0 8px;font-size:24px;line-height:1;color:${f ? "#e5b434" : "var(--muted)"}">${f ? "★" : "☆"}</button>`; };
 function vFav(){
-  const ep = db.episodios.find(e => e.id === ui.epId), F = ui.form, ya = !!favDe(ep);
+  const ep = db.episodios.find(e => e.id === ui.epId), F = ui.form, ya = !!favDe(ep), cs = misCarpetas();
   return `<h1>${ya ? "Caso guardado" : "Guardar caso"}</h1><div class="sub">${esc(ep.alias)} · ${esc(ep.dx_texto)}</div>
   <div class="panel" style="margin-top:12px">
-    <label class="field"><span class="lbl">POR QUÉ ES INTERESANTE (opcional)</span><textarea id="fav-n" data-f="form.nota" placeholder="Ej.: HSD crónico bilateral por hipotensión de LCR. Sin datos identificatorios.">${esc(F.nota || "")}</textarea></label>
-    <div class="field"><span class="lbl">ETIQUETAS (opcional)</span><div class="chips">${FAV_ETQ.map(t => `<button class="opt" data-a="favEtq" data-v="${esc(t)}" aria-pressed="${F.etiquetas.includes(t)}">${t}</button>`).join("")}</div></div>
+    <div class="field"><span class="lbl">CARPETAS (opcional, podés elegir varias)</span>
+      ${cs.length ? `<div class="chips">${cs.map(c => `<button class="opt" data-a="favCarp" data-v="${esc(c)}" aria-pressed="${F.carpetas.includes(c)}">📁 ${esc(c)}</button>`).join("")}</div>` : `<span class="hint">Todavía no tenés carpetas. Creá una abajo, por ejemplo "Aneurismas".</span>`}
+      <div class="row" style="margin-top:6px;flex-wrap:nowrap"><input type="text" id="fav-nc" data-f="favNueva" value="${esc(ui.favNueva || "")}" placeholder="Nueva carpeta" style="flex:1;min-width:0"><button class="btn small" data-a="favNuevaCarp" style="flex:0 0 auto">Crear</button></div></div>
+    <label class="field"><span class="lbl">POR QUÉ ES INTERESANTE (opcional)</span><textarea id="fav-n" data-f="form.nota" placeholder="Ej.: aneurisma de la ACoP con N III. Sin datos identificatorios.">${esc(F.nota || "")}</textarea></label>
     <div class="field"><span class="lbl">ESTADO</span><div class="chips">${Object.entries(FAV_ESTADO).map(([k, t]) => `<button class="opt" data-a="favEstado" data-v="${k}" aria-pressed="${F.estado == k}">${t}</button>`).join("")}</div></div>
     ${F.estado == 3 ? `<label class="field"><span class="lbl">DÓNDE SE PRESENTÓ</span><input type="text" id="fav-d" data-f="form.donde" value="${esc(F.donde || "")}" placeholder="Congreso, ateneo, revista"></label>
     <label class="field"><span class="lbl">FECHA</span><input type="date" id="fav-f" data-f="form.fecha" value="${esc(F.fecha || "")}"></label>` : ""}
@@ -1702,19 +1709,35 @@ function vFav(){
   ${ya ? `<div class="row" style="margin-top:12px"><button class="btn danger" data-a="favQuitar">Quitar de casos guardados</button></div>` : ""}`;
 }
 function vFavoritos(){
-  const favs = db.favoritos?.[favUsuario()] || {}, fe = ui.favEtq || "", fs = ui.favEst || "";
-  const l = Object.entries(favs).map(([pac, f]) => ({ pac, f, ep:favUltimaEp(pac) })).filter(x => x.ep)
-    .filter(x => (!fe || (x.f.etiquetas || []).includes(fe)) && (!fs || x.f.estado == fs))
-    .sort((a, b) => (a.f.desde || "") < (b.f.desde || "") ? 1 : -1);
-  const chip = (k, v, t, act) => `<button class="opt" data-a="favFiltro" data-k="${k}" data-v="${esc(v)}" aria-pressed="${act}">${t}</button>`;
-  return `<h1>Casos guardados</h1><div class="sub">Pacientes que marcaste con ☆ por ser interesantes.</div>
-  <div class="chips" style="margin-top:12px">${chip("etq", "", "Todos", !fe)}${FAV_ETQ.map(t => chip("etq", t, t, fe === t)).join("")}</div>
-  <div class="chips" style="margin-top:6px">${chip("est", "", "Cualquier estado", !fs)}${Object.entries(FAV_ESTADO).map(([k, t]) => chip("est", k, t, fs == k)).join("")}</div>
-  <div class="filas" style="margin-top:12px">${l.map(({ f, ep }) => { const n = internacionesDe(ep).length;
+  const favs = db.favoritos?.[favUsuario()] || {}, cs = misCarpetas(), sel = ui.favCarpeta, fs = ui.favEst || "";
+  const todos = Object.entries(favs).map(([pac, f]) => ({ pac, f, ep:favUltimaEp(pac) })).filter(x => x.ep);
+  const de = c => c === "*" ? todos : c === "-" ? todos.filter(x => !(x.f.carpetas || []).length) : todos.filter(x => (x.f.carpetas || []).includes(c));
+  const carpeta = (c, t, n, icono) => `<button class="fila simple" data-a="favCarpAbrir" data-v="${esc(c)}"><span class="fila-txt"><span class="fila-nom">${icono} ${esc(t)}</span><span class="fila-sub">${n} caso${n === 1 ? "" : "s"}</span></span><span class="est" style="color:var(--muted)">›</span></button>`;
+  if (sel === undefined || sel === null || (sel !== "*" && sel !== "-" && !cs.includes(sel))){
+    const sinC = de("-").length;
+    return `<h1>Casos guardados</h1><div class="sub">Pacientes que marcaste con ☆, ordenados en tus carpetas.</div>
+    <div class="filas" style="margin-top:12px">${cs.map(c => carpeta(c, c, de(c).length, "📁")).join("")}
+      ${carpeta("*", "Todos los casos", todos.length, "★")}${sinC ? carpeta("-", "Sin carpeta", sinC, "·") : ""}</div>
+    <div class="panel" style="margin-top:12px"><span class="lbl">NUEVA CARPETA</span>
+      <div class="row" style="flex-wrap:nowrap"><input type="text" id="favl-nc" data-f="favNueva" value="${esc(ui.favNueva || "")}" placeholder="Ej.: Aneurismas, Congreso 2027" style="flex:1;min-width:0"><button class="btn small" data-a="favNuevaCarp" style="flex:0 0 auto">Crear</button></div></div>
+    ${todos.length ? "" : `<div class="empty">Todavía no guardaste ningún caso. Tocá la ☆ al lado del nombre en la ficha del paciente.</div>`}`;
+  }
+  const real = sel !== "*" && sel !== "-", tit = sel === "*" ? "Todos los casos" : sel === "-" ? "Sin carpeta" : sel;
+  const l = de(sel).filter(x => !fs || x.f.estado == fs).sort((a, b) => (a.f.desde || "") < (b.f.desde || "") ? 1 : -1);
+  const chip = (v, t) => `<button class="opt" data-a="favFiltro" data-v="${v}" aria-pressed="${fs == v}">${t}</button>`;
+  return `<button class="volver" data-a="favCarpAbrir" data-v="">‹ Carpetas</button>
+  <h1>${real ? "📁 " : ""}${esc(tit)}</h1><div class="sub">${de(sel).length} caso${de(sel).length === 1 ? "" : "s"}</div>
+  <div class="chips" style="margin-top:12px">${chip("", "Cualquier estado")}${Object.entries(FAV_ESTADO).map(([k, t]) => chip(k, t)).join("")}</div>
+  <div class="filas" style="margin-top:12px">${l.map(({ f, ep }) => { const n = internacionesDe(ep).length, otras = (f.carpetas || []).filter(c => c !== sel);
     return `<button class="fila" data-a="favVer" data-id="${ep.id}" style="--lc:#e5b434"><span class="barra"></span><span class="fila-txt">
       <span class="fila-nom">★ ${esc(ep.alias)}<small>${ep.estado_episodio == 2 ? "internado" : ep.alta ? (ep.alta.alta_estado_vital == 2 ? "óbito" : "alta") : ""}${n > 1 ? ` · ${n} internaciones` : ""}</small></span>
-      <span class="fila-sub" style="white-space:normal">${esc(ep.dx_texto)}${f.nota ? `<br><span style="color:var(--ink)">${esc(f.nota)}</span>` : ""}<br>${[FAV_ESTADO[f.estado] + (f.estado == 3 && f.donde ? ": " + f.donde + (f.fecha ? " (" + ddmm(f.fecha) + ")" : "") : ""), ...(f.etiquetas || [])].map(t => `<span class="tag mute">${esc(t)}</span>`).join(" ")}</span></span><span class="est">›</span></button>`; }).join("")
-    || `<div class="empty">${Object.keys(favs).length ? "Ningún caso coincide con el filtro." : "Todavía no guardaste ningún caso. Tocá la ☆ al lado del nombre en la ficha del paciente."}</div>`}</div>`;
+      <span class="fila-sub" style="white-space:normal">${esc(ep.dx_texto)}${f.nota ? `<br><span style="color:var(--ink)">${esc(f.nota)}</span>` : ""}<br>${[FAV_ESTADO[f.estado] + (f.estado == 3 && f.donde ? ": " + f.donde + (f.fecha ? " (" + ddmm(f.fecha) + ")" : "") : ""), ...otras.map(c => "📁 " + c)].map(t => `<span class="tag mute">${esc(t)}</span>`).join(" ")}</span></span><span class="est">›</span></button>`; }).join("")
+    || `<div class="empty">${de(sel).length ? "Ningún caso con ese estado." : real ? "Carpeta vacía. Para sumar un caso, tocá la ☆ en la ficha del paciente y elegí esta carpeta." : "No hay casos."}</div>`}</div>
+  ${real ? `<h2>Carpeta</h2><div class="panel">
+    <div class="row" style="flex-wrap:nowrap"><input type="text" id="fav-ren" data-f="favRen" value="${esc(ui.favRen ?? sel)}" style="flex:1;min-width:0"><button class="btn small" data-a="favRenombrar" style="flex:0 0 auto">Renombrar</button></div>
+    ${ui.favBorrarCarp ? `<span>¿Eliminar la carpeta "${esc(sel)}"? Los casos no se borran: siguen guardados en "Todos los casos".</span>
+      <div class="row"><button class="btn danger small" data-a="favBorrarCarp" data-v="1">Eliminar carpeta</button><button class="btn small" data-a="favBorrarCarp" data-v="0">Cancelar</button></div>`
+    : `<button class="btn small danger" data-a="favBorrarCarp" data-v="ask">Eliminar carpeta…</button>`}</div>` : ""}`;
 }
 /* Más: lo que no se usa en cada pase */
 function vMas(){
@@ -1725,7 +1748,7 @@ function vMas(){
     ${item("altas", "Altas y consultorio", (() => { const n = altas.filter(e => ctrlEstado(e) && ctrlEstado(e).d <= 0).length; return `${vivos} vivos · ${altas.length - vivos} óbitos${n ? ` · <b style="color:var(--danger)">${n} control${n > 1 ? "es" : ""} para hoy</b>` : ""}`; })())}
     ${item("estadisticas", "Estadísticas", "Ingresos, cirugías, complicaciones y resultados")}
     ${item("infecto", "ATB y cultivos", "Internados con antibiótico en curso o cultivos pendientes")}
-    ${item("favoritos", "Casos guardados", (() => { const n = Object.keys(db.favoritos?.[favUsuario()] || {}).length; return n ? `${n} paciente${n === 1 ? "" : "s"} marcado${n === 1 ? "" : "s"} como interesante${n === 1 ? "" : "s"}` : "Pacientes interesantes para presentar"; })())}
+    ${item("favoritos", "Casos guardados", (() => { const n = Object.keys(db.favoritos?.[favUsuario()] || {}).length; const c = (db.favCarpetas?.[favUsuario()] || []).length; return n ? `${n} caso${n === 1 ? "" : "s"}${c ? ` en ${c} carpeta${c === 1 ? "" : "s"}` : ""}` : "Pacientes interesantes, ordenados en carpetas"; })())}
     ${item("apLista", "Anatomía patológica", (() => { const v = apVencidas().length, t = apSinResultado().length; return `${t} sin resultado${v ? ` · <b style="color:var(--danger)">${v} para revisar</b>` : ""}`; })())}
     ${item("equipo", "Equipo quirúrgico", `${eqActivos().length} activos`)}
     ${item("historial", "Cuenta e historial", "Usuarios, copias, contraseña y registro de cambios")}
@@ -3259,16 +3282,34 @@ document.addEventListener("submit", e => { e.preventDefault(); ACCESO[e.target.d
 function setPath(obj, path, val){ const k = path.split("."); let o = obj; while (k.length > 1) o = o[k.shift()] ??= {}; o[k[0]] = val; }
 const A = {
   favAbrir: d => { const ep = db.episodios.find(e => e.id === d.id), f = favDe(ep);
-    ui.favVolver = { vista:ui.vista, epId:ui.epId, sub:ui.sub }; ui.epId = d.id;
-    ui.form = f ? { ...f, etiquetas:[...(f.etiquetas || [])] } : { nota:"", etiquetas:[], estado:1, donde:"", fecha:"" }; ir("fav"); },
-  favEtq: d => { const l = ui.form.etiquetas, i = l.indexOf(d.v); if (i >= 0) l.splice(i, 1); else l.push(d.v); render(); },
+    ui.favVolver = { vista:ui.vista, epId:ui.epId, sub:ui.sub }; ui.epId = d.id; ui.favNueva = ""; misCarpetas();
+    ui.form = f ? { ...f, carpetas:[...(f.carpetas || [])] } : { nota:"", carpetas:(ui.favCarpeta && !["*", "-"].includes(ui.favCarpeta) && ui.favVolver.vista === "favoritos") ? [ui.favCarpeta] : [], estado:1, donde:"", fecha:"" }; ir("fav"); },
+  favCarp: d => { const l = ui.form.carpetas, i = l.indexOf(d.v); if (i >= 0) l.splice(i, 1); else l.push(d.v); render(); },
+  favNuevaCarp: () => { const n = String(ui.favNueva || "").trim().slice(0, 60), cs = misCarpetas();
+    if (!n){ toast("Escribí el nombre de la carpeta"); return; }
+    const ya = cs.find(c => c.toLowerCase() === n.toLowerCase());
+    if (!ya){ cs.push(n); guardar(); }
+    if (ui.vista === "fav" && !ui.form.carpetas.includes(ya || n)) ui.form.carpetas.push(ya || n);
+    ui.favNueva = ""; toast(ya ? "Esa carpeta ya existe" : "Carpeta creada"); render(); },
+  favCarpAbrir: d => { ui.favCarpeta = d.v || null; ui.favEst = ""; ui.favRen = undefined; ui.favBorrarCarp = false; render(); window.scrollTo(0, 0); },
+  favRenombrar: () => { const viejo = ui.favCarpeta, n = String(ui.favRen ?? "").trim().slice(0, 60), cs = misCarpetas();
+    if (!n || n === viejo) return;
+    if (cs.some(c => c !== viejo && c.toLowerCase() === n.toLowerCase())){ toast("Ya hay una carpeta con ese nombre"); return; }
+    cs[cs.indexOf(viejo)] = n;
+    Object.values(misFavs()).forEach(f => { f.carpetas = (f.carpetas || []).map(c => c === viejo ? n : c); });
+    ui.favCarpeta = n; ui.favRen = undefined; guardar(); toast("Carpeta renombrada"); render(); },
+  favBorrarCarp: d => { if (d.v === "ask"){ ui.favBorrarCarp = true; render(); return; }
+    if (d.v === "1"){ const c = ui.favCarpeta, cs = misCarpetas(); cs.splice(cs.indexOf(c), 1);
+      Object.values(misFavs()).forEach(f => { f.carpetas = (f.carpetas || []).filter(x => x !== c); });
+      ui.favCarpeta = null; guardar(); toast("Carpeta eliminada"); }
+    ui.favBorrarCarp = false; render(); },
   favEstado: d => { ui.form.estado = +d.v; render(); },
   favCancelar: () => { const v = ui.favVolver || { vista:"lista" }; ui.epId = v.epId; ir(v.vista, { sub:v.sub }); },
   favGuardar: () => { const ep = db.episodios.find(e => e.id === ui.epId), F = ui.form, m = misFavs(), k = pacClave(ep);
-    m[k] = { nota:String(F.nota || "").trim(), etiquetas:F.etiquetas, estado:F.estado || 1, donde:F.estado == 3 ? String(F.donde || "").trim() : "", fecha:F.estado == 3 ? F.fecha || "" : "", desde:m[k]?.desde || new Date().toISOString() };
+    m[k] = { nota:String(F.nota || "").trim(), carpetas:F.carpetas, estado:F.estado || 1, donde:F.estado == 3 ? String(F.donde || "").trim() : "", fecha:F.estado == 3 ? F.fecha || "" : "", desde:m[k]?.desde || new Date().toISOString() };
     guardar(); toast("Caso guardado ★"); A.favCancelar(); },
   favQuitar: () => { const ep = db.episodios.find(e => e.id === ui.epId); delete misFavs()[pacClave(ep)]; guardar(); toast("Quitado de casos guardados"); A.favCancelar(); },
-  favFiltro: d => { if (d.k === "etq") ui.favEtq = d.v; else ui.favEst = d.v; render(); },
+  favFiltro: d => { ui.favEst = d.v; render(); },
   favVer: d => { const ep = db.episodios.find(e => e.id === d.id); if (ep.estado_episodio == 2) abrirPase(ep.id, "ficha"); else { ui.epId = ep.id; if (!ep.alta) ui.volverEpVer = { vista:"favoritos" }; ir(ep.alta ? "altaVer" : "epVer"); } },
   ir: d => ir(d.v),
   abrir: d => abrirPase(d.id),
@@ -4299,10 +4340,12 @@ async function importarCopia(){
     for (const ep of d.episodios || []) if (!existentes.has(ep.id)){ normalizar(ep); db.episodios.push(ep); nuevos.push(ep.id); }
     const eqIds = new Set(db.equipo.map(m => m.id)); let nEq = 0;
     for (const m of d.equipo || []) if (!eqIds.has(m.id)){ db.equipo.push(m); nEq++; }
-    for (const [k, v] of Object.entries(metaDe(d))) if (!(k in db) && !["copia", "ultimaCopia", "favoritos"].includes(k)) db[k] = v;
+    for (const [k, v] of Object.entries(metaDe(d))) if (!(k in db) && !["copia", "ultimaCopia", "favoritos", "favCarpetas"].includes(k)) db[k] = v;
     /* los casos guardados de la versión de prueba ("yo") pasan a ser de quien importa */
     const favPrueba = d.favoritos?.yo || d.favoritos?.[yo.id];
     if (favPrueba){ db.favoritos ??= {}; db.favoritos[yo.id] = { ...favPrueba, ...(db.favoritos[yo.id] || {}) }; }
+    const carpPrueba = d.favCarpetas?.yo || d.favCarpetas?.[yo.id];
+    if (carpPrueba){ db.favCarpetas ??= {}; const l = db.favCarpetas[yo.id] ??= []; carpPrueba.forEach(c => { if (!l.includes(c)) l.push(c); }); }
     const viejas = (d.auditoria || []).slice(0, 2000).reverse();
     for (const a of viejas){ const x = { ...a, u:a.u || "(versión de prueba)" }; audPend.push(x); }
     db.auditoria = [...db.auditoria, ...viejas.slice().reverse()].sort((x, y) => x.ts < y.ts ? 1 : -1).slice(0, 600);
